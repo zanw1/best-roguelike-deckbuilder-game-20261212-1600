@@ -4,11 +4,14 @@
 [![rank](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600/zanw1/best-roguelike-deckbuilder-game-20261212-1600/rank.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261212-1600)
 [![reward](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600/zanw1/best-roguelike-deckbuilder-game-20261212-1600/reward.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600?utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261212-1600)
 
-A roguelike deckbuilder heist for the browser. Enemies telegraph their
-next attack as an oversized intent card — and you can **steal it**:
-pay 1 Energy, their move is cancelled on the spot, and that very card
-(enemy colours, gold STOLEN stamp) lands in your hand to play back
-for 0. Hit an enemy with its own move for a RETURN TO SENDER bounty.
+A roguelike deckbuilder heist for the browser. **Steal their next
+move. Play it for free.** Enemies telegraph their next attack as an
+oversized crimson intent card — and you can **steal it**: pay
+1 Energy, their move is cancelled on the spot (the original card stays
+on display, stamped CANCELLED), and that very card — same name, same
+icon, now turquoise — lands in your hand to play back for 0 and keep
+between turns. Hit an enemy with its own move for a RETURN TO SENDER
+bounty. Crimson is danger, turquoise is theft, brass is the vault.
 
 ## Play
 
@@ -31,10 +34,16 @@ original inline SVG/CSS. Add `?seed=12345` for a reproducible run.
   Weak, Vulnerable, Strength. Click cards to play, click an enemy to
   target it. Keys: 1–9 play a card, S steal, Enter end turn.
 - **STEAL · 1⚡** (once per turn) cancels the enemy's telegraphed move
-  and puts it in your hand, free for the rest of the combat.
+  and puts it in your hand, free for the rest of the combat. The steal
+  button previews the trade ("Prevent 18 · Gain INFERNO (0⚡)") and the
+  incoming-damage indicator drops to 0 the moment you steal.
 - 21 player cards, 8 enemies, 19 stealable enemy moves, 8 relics
   (first theft free, stolen attacks +4, stealing grants Block…),
   4 two-choice events, card rewards after every battle.
+- The map shows your taken trail, reachable routes with their rewards
+  and your build (relic effects, deck composition); victory prints a
+  heist receipt — the actual finishing blow, RETURN TO SENDER gold and
+  the run's real statistics.
 
 ## Layout
 

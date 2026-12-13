@@ -1,5 +1,6 @@
-// Original SVG art for STEAL THEIR MOVE: enemy portraits and card icons,
-// drawn from simple shapes. No external images anywhere in the game.
+// Original SVG art for STEAL THEIR MOVE: layered portraits, a vault
+// battlefield backdrop and card icons. Palette: obsidian + brass, crimson
+// for enemy danger, turquoise for theft. No external images anywhere.
 const PALETTES = {
   red:    { main: '#c22b3a', dark: '#5e0f1c', light: '#ff8f7a', glow: '#ffb03a' },
   violet: { main: '#7d3fd1', dark: '#2c0f57', light: '#c9a7ff', glow: '#8fe3ff' },
@@ -19,24 +20,61 @@ export function portrait(kind, colorName, w = 250, h = 272) {
   const p = PALETTES[colorName] || PALETTES.red;
   const body = {
     thief: `
-      <path d="M125 18 L196 96 L214 272 L36 272 L54 96 Z" fill="#1a2f96"/>
-      <path d="M125 18 L196 96 L214 272 L160 272 L150 92 Z" fill="#101f6e"/>
-      <ellipse cx="125" cy="104" rx="47" ry="54" fill="#0a0f3d"/>
-      ${eyes(125, 100, 19, '#ffd75e')}
-      <path d="M88 140 Q125 158 162 140 L162 156 Q125 176 88 156 Z" fill="#c22b3a"/>
-      <path d="M52 210 L198 210 L206 244 L44 244 Z" fill="#0a0f3d"/>
-      <rect x="112" y="212" width="26" height="30" rx="4" fill="#ffd75e"/>
-      <path d="M196 150 L238 196 L224 210 L186 172 Z" fill="#cfd8ff"/>`,
+      <defs><linearGradient id="cloak" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#2b4bd8"/><stop offset=".55" stop-color="#16277e"/>
+        <stop offset="1" stop-color="#0a1140"/></linearGradient></defs>
+      <path d="M125 6 L204 92 L226 272 L24 272 L46 92 Z" fill="url(#cloak)"/>
+      <path d="M125 6 L204 92 L226 272 L168 272 L152 88 Z" fill="#0d1850" opacity=".8"/>
+      <path d="M62 150 L48 272 L84 272 L84 168 Z M188 150 L202 272 L166 272 L166 168 Z"
+        fill="#0a1140" opacity=".55"/>
+      <path d="M125 26 L178 92 Q172 158 125 170 Q78 158 72 92 Z" fill="#05081f"/>
+      <path d="M125 26 L178 92 Q176 118 164 140 Q168 84 125 40 Q82 84 86 140 Q74 118 72 92 Z"
+        fill="#3d5be0" opacity=".65"/>
+      ${eyes(125, 104, 20, '#ffd75e')}
+      <path d="M96 92 L114 98 M154 92 L136 98" stroke="#ffd75e" stroke-width="4" stroke-linecap="round"/>
+      <path d="M82 138 Q125 162 168 138 L172 162 Q125 190 78 162 Z" fill="#19d3c5"/>
+      <path d="M82 138 Q125 162 168 138 L170 150 Q125 176 80 150 Z" fill="#0e8a80"/>
+      <circle cx="125" cy="164" r="11" fill="#ffd75e" stroke="#a87400" stroke-width="3"/>
+      <path d="M125 156 L131 164 L125 172 L119 164 Z" fill="#c22b3a"/>
+      <path d="M46 216 L204 216 L212 250 L38 250 Z" fill="#05081f"/>
+      <rect x="110" y="218" width="30" height="30" rx="5" fill="#ffd75e" stroke="#a87400" stroke-width="3"/>
+      <rect x="58" y="222" width="26" height="24" rx="6" fill="#7a4a1e"/>
+      <rect x="166" y="222" width="26" height="24" rx="6" fill="#7a4a1e"/>
+      <path d="M196 146 L244 196 L228 214 L184 168 Z" fill="#e8eeff"/>
+      <path d="M196 146 L244 196 L236 204 L190 158 Z" fill="#9fb4e8"/>
+      <rect x="182" y="140" width="22" height="10" rx="4" transform="rotate(42 193 145)" fill="#c9a227"/>
+      <path d="M40 120 q10 8 0 16 q-10 8 0 16" fill="none" stroke="#19d3c5" stroke-width="4" opacity=".8"/>`,
     warden: `
-      <path d="M60 272 L76 150 L174 150 L190 272 Z" fill="${p.dark}"/>
-      <path d="M76 150 L174 150 L182 210 L68 210 Z" fill="${p.main}"/>
-      <path d="M125 22 L172 66 L166 148 L84 148 L78 66 Z" fill="#3a3f52"/>
-      <path d="M84 60 L30 8 L52 86 Z" fill="${p.light}"/>
-      <path d="M166 60 L220 8 L198 86 Z" fill="${p.light}"/>
-      <rect x="92" y="92" width="66" height="13" rx="6" fill="#0d0d18"/>
-      ${eyes(125, 98, 17, p.glow)}
-      <path d="M125 150 C104 182 108 206 125 232 C142 206 146 182 125 150Z" fill="${p.glow}"/>
-      <path d="M125 182 C114 200 116 214 125 226 C134 214 136 200 125 182Z" fill="#fff3b0"/>`,
+      <defs><linearGradient id="wardenArmor" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#8e1f2e"/><stop offset=".6" stop-color="#5e0f1c"/>
+        <stop offset="1" stop-color="#2e060d"/></linearGradient>
+        <radialGradient id="emberCore" cx=".5" cy=".45" r=".65">
+        <stop offset="0" stop-color="#fff3b0"/><stop offset=".45" stop-color="#ffb03a"/>
+        <stop offset="1" stop-color="#c22b3a"/></radialGradient></defs>
+      <path d="M84 64 Q28 44 16 2 Q58 18 78 40 Q66 30 84 30 Z" fill="#e8dcc0"/>
+      <path d="M166 64 Q222 44 234 2 Q192 18 172 40 Q184 30 166 30 Z" fill="#e8dcc0"/>
+      <path d="M48 272 L64 168 Q40 150 44 122 Q70 96 104 104 L146 104 Q180 96 206 122 Q210 150 186 168 L202 272 Z"
+        fill="url(#wardenArmor)"/>
+      <path d="M64 168 L186 168 L194 224 L56 224 Z" fill="#3d0a14"/>
+      <path d="M56 224 L194 224 L202 272 L48 272 Z" fill="#241016"/>
+      <path d="M84 224 L78 272 M125 224 L125 272 M166 224 L172 272" stroke="#c9a227" stroke-width="4" opacity=".7"/>
+      <circle cx="58" cy="128" r="30" fill="#4a4f66"/><circle cx="192" cy="128" r="30" fill="#4a4f66"/>
+      <circle cx="58" cy="128" r="30" fill="none" stroke="#c9a227" stroke-width="5"/>
+      <circle cx="192" cy="128" r="30" fill="none" stroke="#c9a227" stroke-width="5"/>
+      <path d="M125 18 L176 62 L168 152 L82 152 L74 62 Z" fill="#2c3044"/>
+      <path d="M125 18 L176 62 L168 152 L125 152 Z" fill="#1a1d2c"/>
+      <path d="M82 62 L168 62 L164 84 L86 84 Z" fill="#c9a227"/>
+      <path d="M125 30 q14 20 0 34 q-14 -14 0 -34" fill="#ffb03a"/>
+      <rect x="88" y="96" width="74" height="15" rx="7" fill="#07070f"/>
+      ${eyes(125, 103, 18, '#ffb03a')}
+      <path d="M104 128 L146 128 L140 146 L110 146 Z" fill="#14141f"/>
+      <path d="M112 130 L116 144 M125 130 L125 146 M138 130 L134 144" stroke="#8a8fb0" stroke-width="3"/>
+      <path d="M125 158 C100 190 104 216 125 242 C146 216 150 190 125 158Z" fill="url(#emberCore)"/>
+      <path d="M125 190 C112 208 114 224 125 236 C136 224 138 208 125 190Z" fill="#fff8d8"/>
+      <path d="M70 186 q28 14 55 4 M180 186 q-28 14 -55 4" fill="none" stroke="#ffb03a"
+        stroke-width="3" opacity=".65"/>
+      <path d="M44 150 q40 26 81 18 q41 8 81 -18" fill="none" stroke="#9aa3c7" stroke-width="5"
+        stroke-dasharray="9 7" opacity=".8"/>`,
     knight: `
       <path d="M62 272 L80 158 L170 158 L188 272 Z" fill="${p.dark}"/>
       <path d="M80 158 L170 158 L178 216 L72 216 Z" fill="#4a4f66"/>
@@ -94,19 +132,67 @@ export function portrait(kind, colorName, w = 250, h = 272) {
       <path d="M196 40 L206 210" stroke="#8a5a2b" stroke-width="11"/>
       <path d="M206 36 Q252 66 238 122 Q216 96 204 104 Z" fill="#cfd8ff"/>`,
     king: `
-      <path d="M44 272 L66 158 L184 158 L206 272 Z" fill="${p.dark}"/>
-      <path d="M66 158 L184 158 L194 226 L56 226 Z" fill="#6b1d3a"/>
-      <ellipse cx="125" cy="112" rx="50" ry="56" fill="#e8c39a"/>
-      <path d="M76 78 L64 18 L102 52 L125 8 L148 52 L186 18 L174 78 Z" fill="#ffd75e"
-        stroke="#a87400" stroke-width="4"/>
-      <circle cx="125" cy="58" r="9" fill="#c22b3a"/>
-      ${eyes(125, 108, 20, '#3a2600')}
-      <path d="M96 146 Q125 132 154 146 L148 168 Q125 156 102 168 Z" fill="#f3ead2"/>
-      <circle cx="125" cy="196" r="24" fill="#ffd75e" stroke="#a87400" stroke-width="5"/>
-      <text x="125" y="206" font-size="26" font-weight="bold" fill="#6b4e00" text-anchor="middle">K</text>
-      <path d="M30 272 L44 168 L60 272 Z M190 272 L206 168 L220 272 Z" fill="#ffd75e" opacity=".75"/>`,
+      <defs><linearGradient id="kingCape" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#8e1f3a"/><stop offset="1" stop-color="#3d0a1c"/></linearGradient>
+        <linearGradient id="kingGold" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffe97a"/><stop offset=".6" stop-color="#d8a41e"/>
+        <stop offset="1" stop-color="#8a5f00"/></linearGradient></defs>
+      <path d="M30 272 L52 140 Q125 108 198 140 L220 272 Z" fill="url(#kingCape)"/>
+      <path d="M52 140 Q125 108 198 140 L204 176 Q125 142 46 176 Z" fill="#f3ead2"/>
+      <circle cx="78" cy="152" r="5" fill="#2c2c3a"/><circle cx="125" cy="142" r="5" fill="#2c2c3a"/>
+      <circle cx="172" cy="152" r="5" fill="#2c2c3a"/>
+      <path d="M70 272 L82 176 L168 176 L180 272 Z" fill="#4a3200"/>
+      <path d="M82 176 L168 176 L174 226 L76 226 Z" fill="url(#kingGold)"/>
+      <path d="M76 226 L174 226 L180 272 L70 272 Z" fill="#6b1d3a"/>
+      <ellipse cx="125" cy="116" rx="52" ry="58" fill="#e8c39a"/>
+      <ellipse cx="125" cy="116" rx="52" ry="58" fill="none" stroke="#b98a5e" stroke-width="3"/>
+      <path d="M78 128 Q74 186 104 206 L146 206 Q176 186 172 128 Q160 168 125 172 Q90 168 78 128Z"
+        fill="#f3ead2"/>
+      <path d="M70 82 L52 8 L96 46 L125 2 L154 46 L198 8 L180 82 Z" fill="url(#kingGold)"
+        stroke="#a87400" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="68" y="74" width="114" height="18" rx="6" fill="url(#kingGold)" stroke="#a87400" stroke-width="3"/>
+      <circle cx="125" cy="52" r="11" fill="#c22b3a" stroke="#7e1424" stroke-width="3"/>
+      <circle cx="88" cy="60" r="7" fill="#19d3c5"/><circle cx="162" cy="60" r="7" fill="#19d3c5"/>
+      <path d="M92 104 L116 110 M158 104 L134 110" stroke="#5e4632" stroke-width="6" stroke-linecap="round"/>
+      ${eyes(125, 118, 20, '#2c1c00')}
+      <path d="M100 146 Q125 136 150 146 Q142 160 125 158 Q108 160 100 146Z" fill="#e2d4b8"/>
+      <circle cx="125" cy="202" r="27" fill="url(#kingGold)" stroke="#a87400" stroke-width="5"/>
+      <path d="M108 210 L112 192 L121 202 L125 190 L129 202 L138 192 L142 210 Z" fill="#6b4e00"/>
+      <path d="M206 272 L214 150" stroke="#8a5f00" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="216" cy="136" r="17" fill="url(#kingGold)" stroke="#a87400" stroke-width="4"/>
+      <circle cx="216" cy="136" r="7" fill="#c22b3a"/>
+      <path d="M18 272 q14 -26 34 -10 q20 -16 30 10 Z M168 272 q14 -26 34 -10 q20 -16 30 10 Z"
+        fill="#ffd75e" opacity=".85"/>`,
   };
   return `<svg width="${w}" height="${h}" viewBox="0 0 250 272">${body[kind] || body.warden}</svg>`;
+}
+
+// The Gilded Vault itself: obsidian arches, brass columns, hanging
+// chains, crimson banners and a coin-strewn floor behind every fight.
+export function backdrop() {
+  const arch = (x, w, h, op) => `
+    <path d="M${x} 452 L${x} ${452 - h} Q${x + w / 2} ${452 - h - 90} ${x + w} ${452 - h}
+      L${x + w} 452" fill="none" stroke="#c9a227" stroke-width="7" opacity="${op}"/>
+    <path d="M${x + 16} 452 L${x + 16} ${452 - h + 6} Q${x + w / 2} ${452 - h - 66}
+      ${x + w - 16} ${452 - h + 6} L${x + w - 16} 452" fill="rgba(20,16,52,.55)"
+      stroke="#5a4a14" stroke-width="3" opacity="${op}"/>`;
+  const banner = (x, glyph) => `
+    <path d="M${x} 0 L${x + 52} 0 L${x + 52} 128 L${x + 26} 100 L${x} 128 Z" fill="#5e0f1c" opacity=".55"/>
+    <path d="M${x} 0 L${x + 52} 0 L${x + 52} 128 L${x + 26} 100 L${x} 128 Z" fill="none"
+      stroke="#c9a227" stroke-width="2.5" opacity=".6"/>
+    <text x="${x + 26}" y="66" font-size="34" fill="#ffd75e" text-anchor="middle" opacity=".7">${glyph}</text>`;
+  const chain = (x, len) => `<path d="M${x} 0 L${x} ${len}" stroke="#9aa3c7" stroke-width="5"
+    stroke-dasharray="10 8" opacity=".55"/><circle cx="${x}" cy="${len + 12}" r="11" fill="none"
+    stroke="#9aa3c7" stroke-width="5" opacity=".55"/>`;
+  const coins = [180, 320, 470, 610, 760, 905, 1050].map((x, i) =>
+    `<ellipse cx="${x}" cy="${438 + (i % 3) * 5}" rx="34" ry="8" fill="#d8a41e" opacity=".35"/>`).join('');
+  return `<svg class="backdrop" viewBox="0 0 1280 452" preserveAspectRatio="none" aria-hidden="true">
+    ${arch(300, 680, 300, .5)}${arch(430, 420, 240, .65)}
+    ${banner(6, '♛')}${banner(1222, '✦')}
+    ${chain(392, 120)}${chain(888, 96)}${chain(640, 64)}
+    <ellipse cx="640" cy="444" rx="560" ry="26" fill="rgba(0,0,0,.5)"/>
+    <ellipse cx="640" cy="440" rx="430" ry="18" fill="none" stroke="#c9a227" stroke-width="3" opacity=".4"/>
+    ${coins}</svg>`;
 }
 
 // Simple bold card icons (stroke style, readable small).

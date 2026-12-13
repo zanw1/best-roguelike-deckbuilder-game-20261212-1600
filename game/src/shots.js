@@ -12,14 +12,18 @@ function stagedBattle() {
   G.run.hp = 54; G.run.gold = 86;
   G.run.floor = 2;
   G.run.relics = ['waxSeal'];
+  G.run.deck.push({ uid: 9100, id: 'heavyChop', up: false });
   startBattle('battle', ['cinderWarden']);
   const enemy = G.battle.enemies[0];
   enemy.hp = 36; enemy.maxHp = 48;
   enemy.intent = 'inferno'; // the 18-damage telegraph
   enemy.cancelled = false;
-  G.battle.hand = ['slash', 'guard', 'feint', 'lunge', 'smoke']
+  enemy.lastStolenMove = null;
+  // 2 Energy with a real 2-cost card in hand: stealing costs you the
+  // Heavy Chop, so the choice (and its price) is visible in the shot.
+  G.battle.hand = ['heavyChop', 'slash', 'guard', 'feint', 'smoke']
     .map((id, i) => ({ uid: 9000 + i, id, up: false }));
-  G.battle.energy = 3;
+  G.battle.energy = 2;
   G.battle.turn = 2;
   ui.render();
 }
@@ -28,15 +32,15 @@ export function setupShot(name) {
   if (name === 'cover') { stagedBattle(); return true; }
   if (name === 'trick') {
     stagedBattle();
-    // Pin relic would make the first steal free; the trick shot should
-    // show energy dropping 3 -> 2, so stage it without the pin discount.
-    G.run.relics = ['waxSeal'];
+    // Same turn, immediately after the steal: energy 2 -> 1, the
+    // 2-cost Heavy Chop goes dim, INFERNO sits cancelled on the enemy
+    // and turquoise in hand.
     stealMove(G.battle.enemies[0].uid);
     ui.render();
     return true;
   }
   if (name === 'mastery') {
-    newRun(424242);
+    newRun(3); // route ends at a shop facing a treasure/elite fork
     const nodes = G.map.nodes;
     const routeTypes = ['battle', 'event', 'elite', 'shop'];
     let current = null;
@@ -53,7 +57,7 @@ export function setupShot(name) {
     G.run.hp = 41; G.run.gold = 142; G.run.steals = 14; G.run.battlesWon = 4;
     G.run.goldStolen = 65;
     G.run.relics = ['pickpocketPin', 'waxSeal', 'brokenCrown', 'loadedDice'];
-    for (const id of ['heavyChop', 'poisonVial', 'rally', 'sleight', 'execute', 'twinDaggers', 'ironWall']) {
+    for (const id of ['heavyChop', 'poisonVial', 'rally', 'finisher', 'execute', 'twinDaggers', 'ironWall']) {
       G.run.deck.push({ uid: 8000 + G.run.deck.length, id, up: id === 'execute' });
     }
     G.screen = 'map';
@@ -61,6 +65,9 @@ export function setupShot(name) {
     return true;
   }
   if (name === 'payoff') {
+    // A wounded Vault King telegraphs CROWN BREAKER; the shot is taken
+    // after really stealing it and playing it back for the kill, so the
+    // receipt (final blow, RETURN TO SENDER, stats) is engine truth.
     newRun(987654);
     for (const node of G.map.nodes) {
       if (node.floor <= 6 && node.col === 0) { node.done = true; G.run.path.push(node.id); }
@@ -68,11 +75,25 @@ export function setupShot(name) {
     const boss = G.map.nodes.find((n) => n.type === 'boss');
     boss.done = true; G.run.path.push(boss.id);
     G.run.nodeId = boss.id; G.run.floor = 7;
-    G.run.hp = 23; G.run.gold = 210; G.run.steals = 19;
-    G.run.battlesWon = 7; G.run.goldStolen = 110;
+    G.run.hp = 23; G.run.gold = 205; G.run.steals = 18;
+    G.run.battlesWon = 6; G.run.goldStolen = 105; G.run.turns = 41;
     G.run.relics = ['pickpocketPin', 'waxSeal', 'brokenCrown', 'skeletonKey', 'bloodRuby'];
-    G.bossKillMove = 'CROWN BREAKER';
-    G.screen = 'victory';
+    for (const id of ['heavyChop', 'finisher', 'execute', 'ironWall']) {
+      G.run.deck.push({ uid: 8200 + G.run.deck.length, id, up: id === 'execute' });
+    }
+    startBattle('boss');
+    const king = G.battle.enemies[0];
+    king.hp = 20; // late-fight: one stolen Crown Breaker (24+4) ends it
+    king.intent = 'crownBreaker';
+    king.cancelled = false;
+    king.lastStolenMove = null;
+    G.battle.hand = ['slash', 'guard', 'feint']
+      .map((id, i) => ({ uid: 9300 + i, id, up: false }));
+    G.battle.energy = 3;
+    G.battle.turn = 6;
+    stealMove(king.uid);
+    const stolen = G.battle.hand.find((c) => c.stolen);
+    playCard(stolen.uid); // kills the boss -> victory screen + receipt
     ui.render();
     return true;
   }
