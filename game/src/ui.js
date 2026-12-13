@@ -2,7 +2,7 @@
 // STEAL buttons), branching map with build sidebar, reward/shop/rest/
 // event panels and run-end screens. All state lives in engine.js.
 import { G, ui, cardDef, stealCost, availableNodes, incomingDamage } from './engine.js';
-import { CARDS, MOVES, RELICS, moveText } from './data.js';
+import { CARDS, MOVES, RELICS, ENEMIES, NORMAL_ENEMIES, ELITE_ENEMIES, moveText } from './data.js';
 import { portrait, icon, backdrop } from './art.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -75,13 +75,6 @@ export function stolenCardHtml(inst, extraClass = '', action = '') {
     <div class="ctype">THEIR MOVE</div></div>`;
 }
 
-function moveSummary(move) {
-  if (move.dmg) return `${move.dmg * (move.hits || 1)} damage`;
-  if (move.block) return `${move.block} Block`;
-  if (move.poison) return `${move.poison} Poison`;
-  return 'their move';
-}
-
 function intentHtml(enemy) {
   const b = G.battle;
   if (!enemy.intent) {
@@ -96,7 +89,7 @@ function intentHtml(enemy) {
         <div class="ctext">${gone ? moveText(gone) : '<b>—</b>'}</div>
         <div class="stamp cancel-stamp">✕ CANCELLED</div>
         <div class="ctype">STOLEN — IT'S IN YOUR HAND</div></div>
-      <div class="steal-preview safe">Incoming ${gone && gone.dmg ? gone.dmg * (gone.hits || 1) : 0} → 0 ✓</div>
+      <div class="steal-preview safe">⚠ ${gone && gone.dmg ? gone.dmg * (gone.hits || 1) : 0} → 0 ✓</div>
       </div>`;
   }
   const move = MOVES[enemy.intent];
@@ -114,7 +107,7 @@ function intentHtml(enemy) {
       ✦ STEAL · ${cost}⚡</button>
     <div class="steal-preview">${b.stoleThisTurn
       ? 'One theft per turn.'
-      : `Prevent ${moveSummary(move)} · Gain ${move.name} (0⚡)`}</div>
+      : `Cancel ${move.name}. Take it as a 0-cost card.`}</div>
   </div>`;
 }
 
@@ -148,13 +141,30 @@ function battleHtml() {
     return inst.stolen ? stolenCardHtml(inst, cls, action) : playerCardHtml(inst, cls, action);
   }).join('');
   const incoming = incomingDamage();
+  const single = b.enemies.length === 1;
+  const stolenFrom = b.enemies.find((e) => e.lastStolenMove);
+  const stolenName = stolenFrom ? MOVES[stolenFrom.lastStolenMove].name : 'MOVE';
+  // Persistent red-to-teal transfer trail: from the cancelled intent
+  // card down into the raised stolen card in hand. A settled state,
+  // not an animation frame, so the causality reads in a still image.
+  const trail = b.stoleThisTurn && single ? `<svg class="transfer-trail" viewBox="0 0 1280 666" aria-hidden="true">
+      <defs><linearGradient id="trailGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ff5c4a"/><stop offset=".55" stop-color="#ffb03a"/>
+        <stop offset="1" stop-color="#19d3c5"/></linearGradient></defs>
+      <path d="M802 382 C 712 402, 758 464, 902 408" fill="none" stroke="url(#trailGrad)"
+        stroke-width="9" stroke-linecap="round" stroke-dasharray="1 19" opacity=".95"/>
+      <path d="M802 382 C 712 402, 758 464, 902 408" fill="none" stroke="url(#trailGrad)"
+        stroke-width="2.5" stroke-linecap="round" opacity=".5"/>
+      <circle cx="908" cy="404" r="10" fill="#19d3c5" opacity=".9"/>
+      <circle cx="908" cy="404" r="4.5" fill="#ffffff"/></svg>` : '';
   return `<div class="battle">
-    <div class="hook-banner">Steal their next move. <span>Play it for free.</span></div>
+    ${b.stoleThisTurn
+      ? `<div class="stolen-banner">✦ ${stolenName} STOLEN ✦<span>Cancelled — now in your hand for 0⚡</span></div>`
+      : '<div class="hook-banner">Steal their next move. <span>Play it for free.</span></div>'}
     <div class="turn-banner">${b.nodeType === 'boss' ? '☠ FINAL BOSS ☠' : b.nodeType === 'elite' ? 'ELITE FIGHT' : 'BATTLE'}
       · TURN ${b.turn} · STOLEN THIS FIGHT: ${b.stealsThisFight}</div>
-    ${b.stoleThisTurn ? `<div class="stolen-banner">✦ MOVE STOLEN! ✦
-      <span>Their attack is cancelled — play it back for 0.</span></div>` : ''}
-    <div class="arena">
+    ${trail}
+    <div class="arena ${single ? 'single' : 'multi'} ${b.stoleThisTurn ? 'stole' : ''}">
       ${backdrop()}
       <div class="player-unit">
         <div class="incoming ${incoming > 0 ? 'danger' : 'safe'}">${incoming > 0
@@ -243,6 +253,19 @@ function mapHtml() {
       stroke-dasharray="${trail ? '' : open ? '2 9' : '7 8'}"
       stroke-linecap="round" opacity="${trail || open ? 1 : .5}"/>`;
   })).join('');
+  // Combat nodes wear the actual enemy portraits as medallions — iron
+  // frames for regulars, gold for elites, an oversized crown frame for
+  // the Vault King — so the map itself proves the bestiary's breadth.
+  // The portrait is chosen deterministically from the node id.
+  const nodeFace = (node) => {
+    if (node.type === 'battle' || node.type === 'elite' || node.type === 'boss') {
+      const pool = node.type === 'boss' ? ['vaultKing']
+        : node.type === 'elite' ? ELITE_ENEMIES : NORMAL_ENEMIES;
+      const foe = ENEMIES[pool[node.id % pool.length]];
+      return `<div class="nportrait">${portrait(foe.kind, foe.color, 76, 83)}</div>`;
+    }
+    return `<div class="nicon">${NODE_ICONS[node.type]}</div>`;
+  };
   const nodes = G.map.nodes.map((node) => {
     const state = node.id === G.run.nodeId ? 'current'
       : available.has(node.id) ? 'available'
@@ -250,8 +273,9 @@ function mapHtml() {
     const action = available.has(node.id) ? `data-action="node" data-uid="${node.id}"` : '';
     return `<div class="node ${node.type} ${state}" style="left:${node.x}px;top:${node.y}px" ${action}
       title="${NODE_LABELS[node.type]} — ${NODE_REWARDS[node.type]}">
-      <div class="nicon">${node.done && node.id !== G.run.nodeId ? '✓' : NODE_ICONS[node.type]}</div>
+      ${nodeFace(node)}
       <div class="nlabel">${NODE_LABELS[node.type]}</div>
+      ${node.done && node.id !== G.run.nodeId ? '<div class="ncheck">✓</div>' : ''}
       ${state === 'available' ? '<div class="ntag">GO ▸</div>' : ''}
       ${state === 'current' ? '<div class="ntag here">YOU</div>' : ''}</div>`;
   }).join('');
@@ -354,7 +378,7 @@ function endHtml(won) {
   // finishing blow, and the run's real numbers.
   const blow = G.finalBlow;
   const killCard = blow && blow.stolen && blow.moveId
-    ? stolenCardHtml({ moveId: blow.moveId, color: blow.enemyColor }, 'highlight') : '';
+    ? stolenCardHtml({ moveId: blow.moveId, color: blow.enemyColor }, 'highlight payoff-card') : '';
   const stats = [
     ['✦ MOVES STOLEN', run.steals], ['⚔ BATTLES WON', run.battlesWon],
     ['🪙 GOLD POCKETED', run.goldStolen], ['♥ HP LEFT', `${run.hp}/${run.maxHp}`],
@@ -368,7 +392,7 @@ function endHtml(won) {
       ? 'FINISHED WITH THE BOSS\'S OWN MOVE' : 'THE VAULT IS YOURS'}</div>
     <div class="payoff-stage">
       <div class="fighter defeated-boss">
-        ${portrait(blow ? blow.enemyKind : 'king', blow ? blow.enemyColor : 'gold', 216, 235)}
+        ${portrait(blow ? blow.enemyKind : 'king', blow ? blow.enemyColor : 'gold', 264, 287)}
         <div class="fname">${blow ? blow.enemyName : 'THE VAULT KING'}</div>
         <div class="hpbar"><div class="fill" style="width:0%"></div>
           <div class="hptext">♥ 0 / ${blow ? blow.enemyMaxHp : 150}</div></div>
