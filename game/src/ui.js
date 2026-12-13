@@ -1,9 +1,9 @@
 // Rendering for STEAL THEIR MOVE: title, battle (big intent cards with
 // STEAL buttons), branching map with build sidebar, reward/shop/rest/
 // event panels and run-end screens. All state lives in engine.js.
-import { G, ui, cardDef, stealCost, availableNodes } from './engine.js';
+import { G, ui, cardDef, stealCost, availableNodes, incomingDamage } from './engine.js';
 import { CARDS, MOVES, RELICS, moveText } from './data.js';
-import { portrait, icon } from './art.js';
+import { portrait, icon, backdrop } from './art.js';
 
 const $ = (sel) => document.querySelector(sel);
 let toastTimer = null;
@@ -52,7 +52,7 @@ function statusBadges(statuses, block) {
 
 export function playerCardHtml(inst, extraClass = '', action = '') {
   const def = cardDef(inst);
-  return `<div class="card ${inst.up ? 'upgraded' : ''} ${extraClass}" ${action}>
+  return `<div class="card type-${def.type.toLowerCase()} ${inst.up ? 'upgraded' : ''} ${extraClass}" ${action}>
     <div class="cost">${def.cost}</div>
     <div class="cname">${def.name}${inst.up ? '+' : ''}</div>
     <div class="cart">${icon(def.icon)}</div>
@@ -60,51 +60,68 @@ export function playerCardHtml(inst, extraClass = '', action = '') {
     <div class="ctype">${def.type}</div></div>`;
 }
 
+// The stolen card keeps the enemy move's name and icon, but wears
+// turquoise — the colour of theft — so the eye can track the same card
+// from the enemy's intent, through the CANCELLED stamp, into your hand.
 export function stolenCardHtml(inst, extraClass = '', action = '') {
   const move = MOVES[inst.moveId];
-  return `<div class="card enemy-${inst.color} ${extraClass}" ${action}>
-    <div class="cost">0</div>
+  return `<div class="card stolen-card ${extraClass}" ${action}>
+    <div class="cost stolen-cost">0</div>
     <div class="cname">${move.name}</div>
-    <div class="cart">${icon(move.icon)}</div>
+    <div class="cart">${icon(move.icon, '#7df5ea')}</div>
     <div class="ctext">${moveText(move)}</div>
-    <div class="stamp">STOLEN</div>
-    <div class="tag">THIS COMBAT · PLAY FOR 0</div>
+    <div class="stamp stolen-stamp">STOLEN</div>
+    <div class="tag">0 COST · STOLEN · KEEP</div>
     <div class="ctype">THEIR MOVE</div></div>`;
+}
+
+function moveSummary(move) {
+  if (move.dmg) return `${move.dmg * (move.hits || 1)} damage`;
+  if (move.block) return `${move.block} Block`;
+  if (move.poison) return `${move.poison} Poison`;
+  return 'their move';
 }
 
 function intentHtml(enemy) {
   const b = G.battle;
   if (!enemy.intent) {
+    // After a steal the original card stays on display, stamped and
+    // struck through — same name, same icon, now in your hand instead.
+    const gone = enemy.lastStolenMove ? MOVES[enemy.lastStolenMove] : null;
     return `<div class="intent-col">
-      <div class="intent-label">ENEMY INTENT</div>
+      <div class="intent-label cancelled-label">ENEMY'S NEXT MOVE — CANCELLED</div>
       <div class="card intent enemy-${enemy.color} cancelled">
-        <div class="cname">${enemy.cancelled ? '✕ CANCELLED' : '—'}</div>
-        <div class="cart">${icon('skull', '#9aa3c7')}</div>
-        <div class="ctext"><b>MOVE<br>CANCELLED</b></div>
-        <div class="ctype">NOTHING COMING</div></div>
-      <div class="steal-note">Their turn is ruined. Beautiful.</div></div>`;
+        <div class="cname">${gone ? gone.name : '—'}</div>
+        <div class="cart">${icon(gone ? gone.icon : 'skull', '#9aa3c7')}</div>
+        <div class="ctext">${gone ? moveText(gone) : '<b>—</b>'}</div>
+        <div class="stamp cancel-stamp">✕ CANCELLED</div>
+        <div class="ctype">STOLEN — IT'S IN YOUR HAND</div></div>
+      <div class="steal-preview safe">Incoming ${gone && gone.dmg ? gone.dmg * (gone.hits || 1) : 0} → 0 ✓</div>
+      </div>`;
   }
   const move = MOVES[enemy.intent];
   const cost = stealCost();
   const canSteal = !b.stoleThisTurn && b.energy >= cost && !b.over;
   return `<div class="intent-col">
-    <div class="intent-label">ENEMY INTENT — NEXT TURN</div>
+    <div class="intent-label">⚠ ENEMY'S NEXT MOVE</div>
     <div class="card intent enemy-${enemy.color}">
       <div class="cost">${cost}</div>
       <div class="cname">${move.name}</div>
-      <div class="cart">${icon(move.icon)}</div>
+      <div class="cart">${icon(move.icon, '#ffd9d2')}</div>
       <div class="ctext">${moveText(move)}</div>
       <div class="ctype">THEIR MOVE · STEALABLE</div></div>
     <button class="steal-btn" data-action="steal" data-uid="${enemy.uid}" ${canSteal ? '' : 'disabled'}>
-      STEAL · ${cost}⚡</button>
-    <div class="steal-note">${b.stoleThisTurn ? 'One theft per turn.' : 'Cancel it. Take the card. Play it back for 0.'}</div>
+      ✦ STEAL · ${cost}⚡</button>
+    <div class="steal-preview">${b.stoleThisTurn
+      ? 'One theft per turn.'
+      : `Prevent ${moveSummary(move)} · Gain ${move.name} (0⚡)`}</div>
   </div>`;
 }
 
 function fighterHtml(name, kind, color, hp, maxHp, statuses, block, anchorId, extra = '') {
   const pct = Math.max(0, Math.round((hp / maxHp) * 100));
   return `<div class="fighter ${extra}" id="anchor-${anchorId}">
-    <div class="portrait">${portrait(kind, color, 232, 252)}</div>
+    <div class="portrait">${portrait(kind, color, 214, 233)}</div>
     <div class="fname">${name}</div>
     <div class="hpbar ${anchorId === 'player' ? 'player' : ''}">
       <div class="fill" style="width:${pct}%"></div>
@@ -130,13 +147,20 @@ function battleHtml() {
     const action = `data-action="play" data-uid="${inst.uid}" title="Click to play"`;
     return inst.stolen ? stolenCardHtml(inst, cls, action) : playerCardHtml(inst, cls, action);
   }).join('');
+  const incoming = incomingDamage();
   return `<div class="battle">
+    <div class="hook-banner">Steal their next move. <span>Play it for free.</span></div>
     <div class="turn-banner">${b.nodeType === 'boss' ? '☠ FINAL BOSS ☠' : b.nodeType === 'elite' ? 'ELITE FIGHT' : 'BATTLE'}
-      · TURN ${b.turn} · MOVES STOLEN THIS FIGHT: ${b.stealsThisFight}</div>
+      · TURN ${b.turn} · STOLEN THIS FIGHT: ${b.stealsThisFight}</div>
     ${b.stoleThisTurn ? `<div class="stolen-banner">✦ MOVE STOLEN! ✦
       <span>Their attack is cancelled — play it back for 0.</span></div>` : ''}
     <div class="arena">
-      ${fighterHtml('THE THIEF (YOU)', 'thief', 'blue', run.hp, run.maxHp, b.statuses, b.block, 'player')}
+      ${backdrop()}
+      <div class="player-unit">
+        <div class="incoming ${incoming > 0 ? 'danger' : 'safe'}">${incoming > 0
+          ? `⚠ INCOMING ${incoming}` : '✓ INCOMING 0'}</div>
+        ${fighterHtml('THE THIEF (YOU)', 'thief', 'blue', run.hp, run.maxHp, b.statuses, b.block, 'player')}
+      </div>
       ${enemies}
     </div>
     <div class="hand-zone">
@@ -160,52 +184,82 @@ function deckCounts() {
   return Object.entries(counts).sort((a, b) => b[1] - a[1]);
 }
 
+const NODE_REWARDS = {
+  battle: 'card reward', elite: 'RELIC drop', rest: 'heal / upgrade',
+  shop: 'buy · remove', event: 'unknown ?', treasure: 'relic + gold',
+  boss: 'THE VAULT KING',
+};
+
 function sidebarHtml() {
   const run = G.run;
+  // Featured relics show their real effect; the rest stay as named chips.
+  const featured = run.relics.slice(0, 2).map((id) => `
+    <div class="relic-feature">
+      <div class="relic-chip">${RELICS[id].glyph}</div>
+      <div><div class="rname">${RELICS[id].name}</div>
+      <div class="rtext">${RELICS[id].text}</div></div></div>`).join('');
+  const rest = run.relics.slice(2).map((id) => `
+    <div class="relic-big" title="${RELICS[id].text}">
+      <div class="relic-chip">${RELICS[id].glyph}</div>
+      <div class="rname">${RELICS[id].name}</div></div>`).join('');
   const relics = run.relics.length
-    ? run.relics.map((id) => `<div class="relic-big" title="${RELICS[id].text}">
-        <div class="relic-chip">${RELICS[id].glyph}</div>
-        <div class="rname">${RELICS[id].name}</div></div>`).join('')
+    ? featured + (rest ? `<div class="relic-row">${rest}</div>` : '')
     : '<div class="stat-line">No relics yet — beat an ELITE ☠</div>';
+  const byType = { ATTACK: 0, SKILL: 0, POWER: 0 };
+  for (const card of run.deck) byType[CARDS[card.id].type]++;
   const deck = deckCounts().map(([name, n]) =>
     `<span class="deck-mini">${n}× ${name}</span>`).join('');
-  const route = run.path.map((id) => NODE_LABELS[G.map.nodes[id].type]).join(' → ') || '—';
+  const next = availableNodes().map((node) =>
+    `<span class="next-chip">${NODE_ICONS[node.type]} ${NODE_LABELS[node.type]} — ${NODE_REWARDS[node.type]}</span>`).join('');
   return `<aside class="sidebar">
     <h3>YOUR BUILD</h3>
     <div class="stat-line">♥ HP <b>${run.hp}/${run.maxHp}</b> · 🪙 <b>${run.gold}</b> gold</div>
-    <h3>RELICS · ${run.relics.length}</h3><div class="relic-row">${relics}</div>
-    <h3>DECK · ${run.deck.length} CARDS</h3><div class="deck-grid">${deck}</div>
+    <h3>RELICS · ${run.relics.length}</h3>${relics}
+    <h3>DECK · ${run.deck.length} CARDS</h3>
+    <div class="deck-comp"><span class="comp atk">⚔ ${byType.ATTACK} ATTACK</span>
+      <span class="comp skl">🛡 ${byType.SKILL} SKILL</span>
+      <span class="comp pow">✦ ${byType.POWER} POWER</span></div>
+    <div class="deck-grid">${deck}</div>
+    <h3>NEXT — PICK A ROUTE</h3><div class="next-row">${next || '—'}</div>
     <h3>HEIST RECORD</h3>
     <div class="stat-line">✦ MOVES STOLEN: <b>${run.steals}</b></div>
     <div class="stat-line">Battles won: <b>${run.battlesWon}</b> · Gold pocketed: <b>${run.goldStolen}</b></div>
-    <div class="route-line">Route: <b>${route}</b></div>
   </aside>`;
 }
 
 function mapHtml() {
   const available = new Set(availableNodes().map((n) => n.id));
+  const taken = new Set();
+  for (let i = 0; i + 1 < G.run.path.length; i++) {
+    taken.add(`${G.run.path[i]}>${G.run.path[i + 1]}`);
+  }
   const edges = G.map.nodes.flatMap((node) => node.next.map((nextId) => {
     const target = G.map.nodes[nextId];
-    const lit = node.done && target.done;
+    const trail = taken.has(`${node.id}>${nextId}`);
     const open = node.id === G.run.nodeId && available.has(nextId);
     return `<line x1="${node.x}" y1="${node.y}" x2="${target.x}" y2="${target.y}"
-      stroke="${lit ? '#ffd75e' : open ? '#ffe9a8' : '#4a4f8f'}"
-      stroke-width="${lit || open ? 5 : 3}" stroke-dasharray="${lit ? '' : '7 7'}" opacity="${lit || open ? 1 : .65}"/>`;
+      stroke="${trail ? '#ffd75e' : open ? '#19d3c5' : '#3a3f6e'}"
+      stroke-width="${trail ? 7 : open ? 6 : 3}"
+      stroke-dasharray="${trail ? '' : open ? '2 9' : '7 8'}"
+      stroke-linecap="round" opacity="${trail || open ? 1 : .5}"/>`;
   })).join('');
   const nodes = G.map.nodes.map((node) => {
-    const cls = ['node', node.type,
-      node.done ? 'done' : '', node.id === G.run.nodeId ? 'current' : '',
-      available.has(node.id) ? 'available' : ''].join(' ');
+    const state = node.id === G.run.nodeId ? 'current'
+      : available.has(node.id) ? 'available'
+      : node.done ? 'done' : 'future';
     const action = available.has(node.id) ? `data-action="node" data-uid="${node.id}"` : '';
-    return `<div class="${cls}" style="left:${node.x}px;top:${node.y}px" ${action}
-      title="${NODE_LABELS[node.type]}">
+    return `<div class="node ${node.type} ${state}" style="left:${node.x}px;top:${node.y}px" ${action}
+      title="${NODE_LABELS[node.type]} — ${NODE_REWARDS[node.type]}">
       <div class="nicon">${node.done && node.id !== G.run.nodeId ? '✓' : NODE_ICONS[node.type]}</div>
-      <div class="nlabel">${NODE_LABELS[node.type]}</div></div>`;
+      <div class="nlabel">${NODE_LABELS[node.type]}</div>
+      ${state === 'available' ? '<div class="ntag">GO ▸</div>' : ''}
+      ${state === 'current' ? '<div class="ntag here">YOU</div>' : ''}</div>`;
   }).join('');
   return `<div class="map-wrap"><div class="map-main">
     <div class="map-title">THE GILDED VAULT — CHOOSE YOUR ROUTE</div>
-    <div class="map-sub">Elites ☠ drop relics · Rest ♨ heals or upgrades · Shops $ thin your deck ·
-      the Vault King ♛ waits at the top. Glowing nodes are reachable.</div>
+    <div class="map-sub"><span class="lg trail">━ path taken</span> ·
+      <span class="lg open">● reachable now</span> ·
+      <span class="lg future">● ahead</span> — Elites ☠ drop relics, the Vault King ♛ waits at the top.</div>
     <div class="map-board"><svg class="edges" viewBox="0 0 820 560">${edges}</svg>${nodes}</div>
   </div>${sidebarHtml()}</div>`;
 }
@@ -286,19 +340,50 @@ function messageHtml() {
 function endHtml(won) {
   const run = G.run;
   const route = run.path.map((id) => NODE_LABELS[G.map.nodes[id].type]).join(' → ');
-  const bossCard = won && G.bossKillMove
-    ? stolenCardHtml({ moveId: 'crownBreaker', color: 'gold' }, 'highlight') : '';
-  return `<div class="panel" style="gap:12px">
-    <div class="big-title">${won ? '☠ BOSS DEFEATED ☠' : 'THE HEIST FAILS'}</div>
-    ${won ? `<div class="subtitle" style="font-size:30px;color:#ffd75e">
-      ${G.bossKillMove ? 'FINISHED WITH THE BOSS\'S OWN MOVE' : 'THE VAULT IS YOURS'}</div>
-      <div style="display:flex;gap:30px;align-items:center">
-        <div class="fighter dead" style="opacity:.8;filter:grayscale(.55)">${portrait('king', 'gold', 200, 218)}
-          <div class="fname">THE VAULT KING ♥ 0/${150}</div></div>${bossCard}</div>`
-    : `<div class="subtitle">The vault guards drag you out. The moves you stole fade like smoke.</div>`}
-    <div class="subtitle">✦ Moves stolen: <b style="color:#ffd75e">${run.steals}</b> ·
-      Battles won: ${run.battlesWon} · Gold pocketed: ${run.goldStolen} ·
-      Deck: ${run.deck.length} cards · Relics: ${run.relics.length} · HP left: ${run.hp}/${run.maxHp}</div>
+  if (!won) {
+    return `<div class="panel" style="gap:14px">
+      <div class="big-title">THE HEIST FAILS</div>
+      <div class="subtitle">The vault guards drag you out. The moves you stole fade like smoke.</div>
+      <div class="subtitle">✦ Moves stolen: <b style="color:#ffd75e">${run.steals}</b> ·
+        Battles won: ${run.battlesWon} · Gold pocketed: ${run.goldStolen}</div>
+      <div class="route-line">Your route: <b>${route}</b></div>
+      <button class="btn" data-action="new-run">↻ NEW RUN — new seed, new vault</button>
+    </div>`;
+  }
+  // The victory receipt: defeated boss still on stage, the actual
+  // finishing blow, and the run's real numbers.
+  const blow = G.finalBlow;
+  const killCard = blow && blow.stolen && blow.moveId
+    ? stolenCardHtml({ moveId: blow.moveId, color: blow.enemyColor }, 'highlight') : '';
+  const stats = [
+    ['✦ MOVES STOLEN', run.steals], ['⚔ BATTLES WON', run.battlesWon],
+    ['🪙 GOLD POCKETED', run.goldStolen], ['♥ HP LEFT', `${run.hp}/${run.maxHp}`],
+    ['🂠 DECK', `${run.deck.length} cards`], ['♛ RELICS', run.relics.length],
+    ['↻ TURNS', run.turns], ['🪙 GOLD HELD', run.gold],
+  ].map(([label, value]) =>
+    `<div class="receipt-stat"><span>${label}</span><b>${value}</b></div>`).join('');
+  return `<div class="panel payoff" style="gap:10px">
+    <div class="big-title" style="font-size:56px">☠ BOSS DEFEATED ☠</div>
+    <div class="subtitle" style="font-size:29px;color:#ffd75e">${blow && blow.stolen
+      ? 'FINISHED WITH THE BOSS\'S OWN MOVE' : 'THE VAULT IS YOURS'}</div>
+    <div class="payoff-stage">
+      <div class="fighter defeated-boss">
+        ${portrait(blow ? blow.enemyKind : 'king', blow ? blow.enemyColor : 'gold', 216, 235)}
+        <div class="fname">${blow ? blow.enemyName : 'THE VAULT KING'}</div>
+        <div class="hpbar"><div class="fill" style="width:0%"></div>
+          <div class="hptext">♥ 0 / ${blow ? blow.enemyMaxHp : 150}</div></div>
+      </div>
+      ${killCard}
+      <div class="receipt">
+        <div class="receipt-head">✦ THE HEIST RECEIPT ✦</div>
+        ${blow ? `<div class="receipt-blow"><div>FINAL BLOW<br>
+          <b>${blow.moveName || 'your own card'}${blow.stolen ? ' · STOLEN' : ''}</b></div>
+          <span class="receipt-dmg">${blow.dmg} DMG</span></div>` : ''}
+        ${blow && blow.returnToSender
+          ? '<div class="receipt-rts">RETURN TO SENDER <b>+5 GOLD</b></div>' : ''}
+        <div class="receipt-grid">${stats}</div>
+      </div>
+    </div>
     <div class="route-line">Your route: <b>${route}</b></div>
     <button class="btn" data-action="new-run">↻ NEW RUN — new seed, new vault</button>
   </div>`;
@@ -307,16 +392,19 @@ function endHtml(won) {
 function titleHtml() {
   const demoIntent = `<div class="card intent enemy-red" style="transform:rotate(-3deg)">
     <div class="cost">1</div><div class="cname">INFERNO</div>
-    <div class="cart">${icon('inferno')}</div>
-    <div class="ctext"><b>18</b> DAMAGE</div><div class="ctype">THEIR MOVE · STEALABLE</div></div>`;
+    <div class="cart">${icon('inferno', '#ffd9d2')}</div>
+    <div class="ctext"><b>18</b> DAMAGE</div><div class="ctype">ENEMY'S NEXT MOVE</div></div>`;
+  const demoStolen = stolenCardHtml({ moveId: 'inferno', color: 'red' }, 'demo-stolen');
   return `<div class="panel" style="gap:10px;padding:16px 60px">
     <div class="big-title" style="font-size:50px">STEAL THEIR MOVE</div>
-    <div class="subtitle" style="font-size:23px">Enemies telegraph their next attack as a card.
-      <b style="color:#ffd75e">Steal it.</b> Cancel their turn — then play their own move back for 0.</div>
-    <div style="display:flex;gap:34px;align-items:center">
+    <div class="subtitle" style="font-size:27px;color:#fff3cf">Steal their next move.
+      <b style="color:#19d3c5">Play it for free.</b></div>
+    <div style="display:flex;gap:26px;align-items:center">
       <div class="fighter">${portrait('thief', 'blue', 150, 163)}<div class="fname">YOU, THE THIEF</div></div>
-      <div style="text-align:center;transform:scale(.82);margin:-24px 0">${demoIntent}
-        <button class="steal-btn" data-action="new-run" style="margin-top:12px">STEAL · 1⚡</button></div>
+      <div style="text-align:center;transform:scale(.8);margin:-26px 0">${demoIntent}
+        <button class="steal-btn" data-action="new-run" style="margin-top:12px">✦ STEAL · 1⚡</button></div>
+      <div class="title-arrow">➜</div>
+      <div style="transform:scale(1.18) rotate(3deg)">${demoStolen}</div>
       <div class="fighter">${portrait('warden', 'red', 150, 163)}<div class="fname">CINDER WARDEN</div></div>
     </div>
     <div class="help-box" style="font-size:16.5px;padding:14px 24px"><b>How to play:</b> climb the branching vault map (battles, elites, shops,

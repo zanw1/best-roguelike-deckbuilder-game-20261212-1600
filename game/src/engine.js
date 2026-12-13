@@ -13,7 +13,7 @@ const uid = () => uidCounter++;
 export const G = {
   screen: 'title', seed: 1, rng: makeRng(1), run: null, map: null,
   battle: null, reward: null, shop: null, event: null, message: '',
-  lastStolenUid: null, bossKillMove: null,
+  lastStolenUid: null, bossKillMove: null, finalBlow: null,
 };
 
 export function cardDef(inst) {
@@ -29,11 +29,11 @@ export function newRun(seed) {
     hp: 70, maxHp: 70, gold: 60,
     deck: STARTER_DECK.map((id) => ({ uid: uid(), id, up: false })),
     relics: [], floor: -1, nodeId: null, path: [], steals: 0,
-    battlesWon: 0, goldStolen: 0,
+    battlesWon: 0, goldStolen: 0, turns: 0,
   };
   G.map = generateMap(G.rng);
   G.battle = null; G.reward = null; G.shop = null; G.event = null;
-  G.bossKillMove = null; G.lastStolenUid = null;
+  G.bossKillMove = null; G.lastStolenUid = null; G.finalBlow = null;
   G.screen = 'map';
   ui.render();
 }
@@ -130,7 +130,8 @@ function makeEnemy(id, floor) {
     uid: uid(), id, name: def.name, kind: def.kind, color: def.color,
     hp: def.hp + bonus, maxHp: def.hp + bonus, block: 0,
     statuses: { poison: 0, weak: 0, vuln: 0, strength: 0 },
-    intent: null, cancelled: false, moveIndex: 0, elite: !!def.elite, boss: !!def.boss,
+    intent: null, cancelled: false, lastStolenMove: null,
+    moveIndex: 0, elite: !!def.elite, boss: !!def.boss,
   };
   chooseIntent(enemy);
   return enemy;
@@ -150,6 +151,7 @@ export function chooseIntent(enemy) {
     enemy.intent = pick(G.rng, weighted);
   }
   enemy.cancelled = false;
+  enemy.lastStolenMove = null;
 }
 
 export function startBattle(nodeType, forcedEnemyIds = null) {
@@ -171,6 +173,7 @@ export function startBattle(nodeType, forcedEnemyIds = null) {
     cardsPlayed: 0, returnToSenderUsed: false, over: false,
   };
   G.battle.targetUid = G.battle.enemies[0].uid;
+  G.finalBlow = null;
   G.screen = 'battle';
   startPlayerTurn(true);
 }
@@ -190,6 +193,7 @@ function drawCards(count) {
 function startPlayerTurn(first = false) {
   const b = G.battle;
   b.turn++;
+  G.run.turns++;
   b.block = 0; // block expires
   b.energy = 3;
   b.stoleThisTurn = false;
@@ -222,6 +226,7 @@ export function stealMove(enemyUid) {
     uid: uid(), stolen: true, moveId: enemy.intent, fromUid: enemy.uid,
     ownerName: enemy.name, color: enemy.color,
   };
+  enemy.lastStolenMove = enemy.intent; // keep the cancelled card on display
   enemy.intent = null;
   enemy.cancelled = true;
   b.hand.push(stolen);
@@ -250,8 +255,28 @@ export function hurtEnemy(enemy, base, opts = {}) {
   enemy.hp -= dealt;
   ui.floatNum('enemy-' + enemy.uid, dealt > 0 ? `-${dealt}` : 'BLOCKED', dealt > 0 ? '' : 'good');
   ui.shake('enemy-' + enemy.uid);
-  if (enemy.hp <= 0 && opts.stolen) G.bossKillMove = opts.moveName || G.bossKillMove;
+  if (enemy.hp <= 0) {
+    if (opts.stolen) G.bossKillMove = opts.moveName || G.bossKillMove;
+    // Receipt data for the victory screen: the actual killing blow.
+    G.finalBlow = {
+      enemyName: enemy.name, enemyKind: enemy.kind, enemyColor: enemy.color,
+      enemyMaxHp: enemy.maxHp, moveId: opts.moveId || null,
+      moveName: opts.moveName || null, stolen: !!opts.stolen,
+      dmg: dealt, returnToSender: false,
+    };
+  }
   return dealt;
+}
+
+// Total telegraphed damage heading at the player next enemy turn.
+export function incomingDamage() {
+  if (!G.battle) return 0;
+  return G.battle.enemies
+    .filter((e) => e.hp > 0 && e.intent)
+    .reduce((sum, e) => {
+      const move = MOVES[e.intent];
+      return sum + (move.dmg ? move.dmg * (move.hits || 1) : 0);
+    }, 0);
 }
 
 export function hurtPlayer(base, raw = false, attacker = null) {
@@ -332,9 +357,10 @@ export function playCard(cardUid) {
   b.hand.splice(index, 1);
   if (inst.stolen) {
     const move = MOVES[inst.moveId];
-    applyEffects(move, target, { stolen: true, moveName: move.name });
+    applyEffects(move, target, { stolen: true, moveName: move.name, moveId: inst.moveId });
     if (target && target.uid === inst.fromUid && !b.returnToSenderUsed) {
       b.returnToSenderUsed = true;
+      if (G.finalBlow && target.hp <= 0) G.finalBlow.returnToSender = true;
       G.run.gold += 5; G.run.goldStolen += 5;
       ui.toast('RETURN TO SENDER! +5 gold for hitting them with their own move.');
     }
