@@ -35,15 +35,22 @@ original inline SVG/CSS. Add `?seed=12345` for a reproducible run.
   target it. Keys: 1–9 play a card, S steal, Enter end turn.
 - **STEAL · 1⚡** (once per turn) cancels the enemy's telegraphed move
   and puts it in your hand, free for the rest of the combat. The steal
-  button previews the trade ("Prevent 18 · Gain INFERNO (0⚡)") and the
-  incoming-damage indicator drops to 0 the moment you steal.
+  button previews the trade ("Cancel INFERNO. Take it as a 0-cost
+  card."), the banner names the theft ("INFERNO STOLEN"), a red-to-
+  turquoise trail traces the move from the cancelled intent card into
+  your raised stolen card, and the incoming-damage indicator drops
+  to 0 the moment you steal. Single foes loom as colossal centerpiece
+  busts with their intent card at their shoulder.
 - 21 player cards, 8 enemies, 19 stealable enemy moves, 8 relics
   (first theft free, stolen attacks +4, stealing grants Block…),
   4 two-choice events, card rewards after every battle.
 - The map shows your taken trail, reachable routes with their rewards
-  and your build (relic effects, deck composition); victory prints a
-  heist receipt — the actual finishing blow, RETURN TO SENDER gold and
-  the run's real statistics.
+  and your build (relic effects, deck composition); combat nodes wear
+  enemy portrait medallions (iron frames for regulars, gold for
+  elites, an oversized crown frame for the Vault King), cleared nodes
+  are checked off and your position rings turquoise. Victory prints a
+  heist receipt beside the defeated boss — the actual finishing blow,
+  RETURN TO SENDER gold and the run's real statistics.
 
 ## Layout
 
